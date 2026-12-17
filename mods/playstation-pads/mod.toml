@@ -1,0 +1,29 @@
+id = "playstation-pads"
+name = "PlayStation controllers"
+version = "0.1.0"
+author = "CG6mods"
+description = "Use PS4 DualShock 4 and PS5 DualSense controllers, over USB or Bluetooth, with rumble."
+dll = "playstation_pads.dll"
+api = 1
+# Hooks no game code, so it works on any game build.
+builds = []
+
+[[settings]]
+key = "rumble"
+label = "Rumble"
+about = "Whether the game's vibration is sent to the controller's motors."
+kind = "toggle"
+default = "1"
+
+[[settings]]
+key = "lightbar"
+label = "Light bar"
+about = """The colour of the controller's light bar while the game runs.
+Blue: a steady blue.
+Off: the light bar is turned off."""
+kind = "choice"
+default = "blue"
+choices = [
+    { value = "blue", label = "Blue" },
+    { value = "off", label = "Off" },
+]

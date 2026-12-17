@@ -22,6 +22,9 @@
 //! larp_mod_api::larp_mod!(init);
 //! ```
 //!
+//! A mod may also add gamepads larp does not read itself ([`Pads`],
+//! [`Mod::add_pads`]), which fill the pad slots the host's own leave free.
+//!
 //! What the launcher hands larp, as environment variables: [`ENV_DIR`],
 //! [`ENV_ENABLED`] and one [`setting_env`] for each setting.
 
@@ -70,7 +73,7 @@ pub struct Str {
 }
 
 impl Str {
-    pub fn of(s: &str) -> Str {
+    pub const fn of(s: &str) -> Str {
         Str { ptr: s.as_ptr(), len: s.len() }
     }
 
@@ -110,6 +113,76 @@ pub type Before = unsafe extern "C" fn(*mut Regs);
 /// Called when a function whose return a [`Before`] took returns: its
 /// `rax`, and the slot to write the real return address into.
 pub type After = unsafe extern "C" fn(u64, *mut u64);
+
+/// Gamepad buttons, as larp's input (and the title) numbers them: the bits
+/// of [`PadState::buttons`].
+pub mod buttons {
+    pub const MENU: u32 = 0x1;
+    pub const VIEW: u32 = 0x2;
+    pub const A: u32 = 0x4;
+    pub const B: u32 = 0x8;
+    pub const X: u32 = 0x10;
+    pub const Y: u32 = 0x20;
+    pub const UP: u32 = 0x40;
+    pub const DOWN: u32 = 0x80;
+    pub const LEFT: u32 = 0x100;
+    pub const RIGHT: u32 = 0x200;
+    pub const LEFT_SHOULDER: u32 = 0x400;
+    pub const RIGHT_SHOULDER: u32 = 0x800;
+    pub const LEFT_STICK: u32 = 0x1000;
+    pub const RIGHT_STICK: u32 = 0x2000;
+}
+
+/// A gamepad's state: [`buttons`] down, triggers 0 to 1, sticks -1 to 1
+/// (right and up positive). Same layout as larp's own reading.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct PadState {
+    pub buttons: u32,
+    pub left_trigger: f32,
+    pub right_trigger: f32,
+    pub left_x: f32,
+    pub left_y: f32,
+    pub right_x: f32,
+    pub right_y: f32,
+}
+
+/// One connected pad of a [`Pads`] source.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Pad {
+    /// The source's own name for the pad, the same for as long as it stays
+    /// connected (a device path's hash, say); larp keeps a pad on one slot
+    /// by it.
+    pub id: u64,
+    /// A count of the pad's reports (or state changes) since it connected:
+    /// larp's input statistics compare it between reads.
+    pub packet: u32,
+    pub state: PadState,
+}
+
+/// A source of gamepads a mod adds ([`Mod::add_pads`]): pads the host's
+/// own input (SDL or XInput) does not have, such as controllers read
+/// straight from HID. larp's four pad slots go to the host's pads first;
+/// a mod's pads take the free ones, and keep theirs while connected unless
+/// a host pad comes for it.
+#[repr(C)]
+pub struct Pads {
+    /// What the pads are, for the log.
+    pub name: Str,
+    /// Writes the connected pads, at most `max`, to `out`, and returns how
+    /// many. Called from larp's input thread about every 8 ms: return at
+    /// once with the latest state, never wait for a device.
+    pub poll: unsafe extern "C" fn(out: *mut Pad, max: usize) -> usize,
+    /// Sets the motors of pad `id`: low frequency (left, big) and high
+    /// frequency (right, small), 0 to 65535. Called from larp's rumble
+    /// thread when the title changes them; may take a little while.
+    pub rumble: unsafe extern "C" fn(id: u64, low: u16, high: u16),
+}
+
+// SAFETY: `name` points at a string that lives as long as the process (see
+// `Mod::add_pads`), and the functions may be called from any thread.
+unsafe impl Sync for Pads {}
 
 /// One of the mod's settings, as the launcher (or the user's environment)
 /// gave it, or its default.
@@ -181,7 +254,16 @@ pub struct Host {
     /// `larp_loader::callhook::after_stub`: the address of a stub that
     /// calls `after`, made once for each routine; 0 if it could not be made.
     pub after_stub: unsafe extern "C" fn(host: *const Host, after: After) -> usize,
+    /// Adds a source of gamepads ([`Pads`]), which larp polls for as long as
+    /// the process runs. Only from `init`; `false` if refused (larp logs
+    /// why). Appended in API 1: `size` says whether larp has it.
+    pub add_pads: unsafe extern "C" fn(host: *const Host, pads: *const Pads) -> bool,
 }
+
+/// The size of API 1's first table, up to and with `after_stub`: the least
+/// a mod accepts. Fields appended since are checked against `size` before
+/// use, so a mod built with them still runs on an older larp of API 1.
+const FIRST_HOST_SIZE: usize = std::mem::offset_of!(Host, add_pads);
 
 /// A mod's view of its [`Host`].
 #[derive(Clone, Copy)]
@@ -197,15 +279,21 @@ unsafe impl Send for Mod {}
 unsafe impl Sync for Mod {}
 
 impl Mod {
-    /// The host, if it is one this crate knows: [`API_VERSION`] and no
-    /// smaller than ours.
+    /// The host, if it is one this crate knows: [`API_VERSION`], and at least
+    /// API 1's first table (fields appended since are checked when used).
     ///
     /// # Safety
     /// `host` is null or the table larp passed [`INIT_SYMBOL`].
     pub unsafe fn from_host(host: *const Host) -> Option<Mod> {
         // SAFETY: the caller's promise; the table lives as long as the process.
         let host = unsafe { host.as_ref()? };
-        (host.version == API_VERSION && host.size as usize >= size_of::<Host>()).then_some(Mod { host })
+        (host.version == API_VERSION && host.size as usize >= FIRST_HOST_SIZE).then_some(Mod { host })
+    }
+
+    /// Whether larp's table has the field that ends at `end` (a field
+    /// appended after the first API 1 table).
+    fn has(&self, end: usize) -> bool {
+        self.host.size as usize >= end
     }
 
     pub fn id(&self) -> &'static str {
@@ -323,6 +411,20 @@ impl Mod {
     }
 }
 
+impl Mod {
+    /// Adds a source of gamepads (see [`Pads`]); `false` if larp refused it
+    /// (it has said why). Only from `init`: larp's input starts after it.
+    pub fn add_pads(&self, pads: &'static Pads) -> bool {
+        if !self.has(std::mem::offset_of!(Host, add_pads) + size_of::<usize>()) {
+            self.error("this larp has no gamepads from mods: update larp");
+            return false;
+        }
+        // SAFETY: the host's function (its table has it, checked above), given
+        // its own table and a source that lives as long as the process.
+        unsafe { (self.host.add_pads)(self.host, pads) }
+    }
+}
+
 /// Whether `code` (5 bytes at address `site`) is `call target`.
 pub fn is_call_to(code: &[u8], site: usize, target: usize) -> bool {
     code.len() >= 5
@@ -360,6 +462,18 @@ mod tests {
     fn setting_env_names() {
         assert_eq!(setting_env("criminal-profile", "mode"), "LARP_MOD_CRIMINAL_PROFILE_MODE");
         assert_eq!(setting_env("a.b", "x y"), "LARP_MOD_A_B_X_Y");
+    }
+
+    #[test]
+    fn first_table_ends_with_after_stub() {
+        assert_eq!(FIRST_HOST_SIZE, std::mem::offset_of!(Host, after_stub) + size_of::<usize>());
+    }
+
+    #[test]
+    fn pad_layouts() {
+        assert_eq!(size_of::<PadState>(), 28);
+        assert_eq!(size_of::<Pad>(), 40);
+        assert_eq!(std::mem::offset_of!(Pad, state), 12);
     }
 
     #[test]

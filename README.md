@@ -11,6 +11,7 @@ on **Settings > Mods**, where each one can be turned on and set up.
 | Mod | What it does | Game build |
 |---|---|---|
 | [criminal-profile](mods/criminal-profile/README.md) | Crimes stop lowering Jason's and Lucia's criminal profile, or the profile is frozen. | 1.0.2.1 |
+| [playstation-pads](mods/playstation-pads/README.md) | PS4 DualShock 4 and PS5 DualSense controllers over USB or Bluetooth, with rumble. | any |
 
 ## Installing a mod
 
