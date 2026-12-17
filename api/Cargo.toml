@@ -1,0 +1,17 @@
+[package]
+name = "larp-mod-api"
+description = "The contract between larp and the native mods it loads: the host table a mod's DLL is given, and the mod.toml manifest. A copy of larp's crates/larp-mod-api."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The mod.toml manifest's types and parser (the mods' tests use it).
+# A mod's own DLL does not need it.
+manifest = ["dep:serde", "dep:toml"]
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"], optional = true }
+toml = { version = "1", optional = true }

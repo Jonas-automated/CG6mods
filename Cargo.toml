@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+# Every folder in mods/ is a mod; `api` is the contract they build against.
+members = ["api", "mods/*"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.88"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+# A copy of larp's crates/larp-mod-api (see api/README.md and sync-api.ps1).
+larp-mod-api = { path = "api" }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 1
+# A mod's code runs on the game's threads: a panic must not unwind into it.
+panic = "abort"
+strip = true

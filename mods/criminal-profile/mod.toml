@@ -1,0 +1,24 @@
+id = "criminal-profile"
+name = "Criminal profile"
+version = "0.1.0"
+author = "larp-mods"
+description = "Crimes stop changing Jason's and Lucia's criminal profile."
+dll = "criminal_profile.dll"
+api = 1
+builds = ["b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93"]
+
+[[settings]]
+key = "mode"
+label = "Criminal profile"
+about = """Whether crimes change the criminal profile (the score that decides Professional, Hardened, Violent or Psycho, and whether a character turns cracked or Irredeemable).
+Game's own: nothing is changed.
+Crimes don't count: the score can rise but never drops.
+Frozen: the score never changes, through crimes or scripts.
+Both of the last two also stop the game making a character Irredeemable. Only works on game build 1.0.2.1."""
+kind = "choice"
+default = "1"
+choices = [
+    { value = "0", label = "Game's own" },
+    { value = "1", label = "Crimes don't count" },
+    { value = "2", label = "Frozen" },
+]

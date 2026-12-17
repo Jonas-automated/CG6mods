@@ -1,0 +1,17 @@
+id = "__ID__"
+name = "__NAME__"
+version = "0.1.0"
+author = "__AUTHOR__"
+description = "What the mod does, in one line."
+dll = "__DLL__"
+api = 1
+# The game builds (BLAKE3 of game_scarlett_master.exe) the mod's addresses are
+# for; larp does not load it on any other. Empty: any build.
+builds = ["b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93"]
+
+[[settings]]
+key = "enabled"
+label = "__NAME__"
+about = "What turning it on does."
+kind = "toggle"
+default = "1"
