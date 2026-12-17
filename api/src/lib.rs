@@ -23,7 +23,9 @@
 //! ```
 //!
 //! A mod may also add gamepads larp does not read itself ([`Pads`],
-//! [`Mod::add_pads`]), which fill the pad slots the host's own leave free.
+//! [`Mod::add_pads`]), which fill the pad slots the host's own leave free,
+//! and one mod may drive the pads from the keyboard and mouse ([`KeysPad`],
+//! [`Mod::set_keys_pad`]).
 //!
 //! What the launcher hands larp, as environment variables: [`ENV_DIR`],
 //! [`ENV_ENABLED`] and one [`setting_env`] for each setting.
@@ -184,6 +186,36 @@ pub struct Pads {
 // `Mod::add_pads`), and the functions may be called from any thread.
 unsafe impl Sync for Pads {}
 
+/// What larp tells a [`KeysPad`]'s `poll`, as bits.
+pub mod keys_pad {
+    /// A window of the process has the focus (the title's, or larp's own).
+    pub const FOCUSED: u32 = 0x1;
+    /// larp's own menu (F10) has the keyboard and the pads: whatever the
+    /// keys pad says is not pressed, and the mouse is the user's.
+    pub const MENU: u32 = 0x2;
+}
+
+/// The keyboard and mouse as a pad, from a mod ([`Mod::set_keys_pad`]):
+/// what they press is put on every pad the title sees, and on the stand-in
+/// pad while no pad is connected, in place of larp's own table of keys
+/// (which also stops pressing anything once a pad has been used; a keys pad
+/// keeps pressing with pads in use). A button is pressed if either the pad
+/// or the keys pad presses it; a trigger or stick the keys pad holds away
+/// from 0 takes its value. One mod's keys pad only.
+#[repr(C)]
+pub struct KeysPad {
+    /// What drives it, for the log.
+    pub name: Str,
+    /// Writes what the keyboard and mouse press now to `out` (at rest when
+    /// nothing is). Called from larp's input thread about every 8 ms, with
+    /// [`keys_pad`] bits, also while the menu has the input (the result is
+    /// then dropped): return at once.
+    pub poll: unsafe extern "C" fn(flags: u32, out: *mut PadState),
+}
+
+// SAFETY: as `Pads`.
+unsafe impl Sync for KeysPad {}
+
 /// One of the mod's settings, as the launcher (or the user's environment)
 /// gave it, or its default.
 #[repr(C)]
@@ -258,6 +290,11 @@ pub struct Host {
     /// the process runs. Only from `init`; `false` if refused (larp logs
     /// why). Appended in API 1: `size` says whether larp has it.
     pub add_pads: unsafe extern "C" fn(host: *const Host, pads: *const Pads) -> bool,
+    /// Sets the keyboard and mouse pad ([`KeysPad`]). Only from `init`;
+    /// `false` if refused (another mod has one, or the title's input has
+    /// started; larp logs why). Appended in API 1: `size` says whether larp
+    /// has it.
+    pub set_keys_pad: unsafe extern "C" fn(host: *const Host, pad: *const KeysPad) -> bool,
 }
 
 /// The size of API 1's first table, up to and with `after_stub`: the least
@@ -422,6 +459,19 @@ impl Mod {
         // SAFETY: the host's function (its table has it, checked above), given
         // its own table and a source that lives as long as the process.
         unsafe { (self.host.add_pads)(self.host, pads) }
+    }
+
+    /// Sets the keyboard and mouse pad (see [`KeysPad`]); `false` if larp
+    /// refused it (it has said why). Only from `init`: larp's input starts
+    /// after it.
+    pub fn set_keys_pad(&self, pad: &'static KeysPad) -> bool {
+        if !self.has(std::mem::offset_of!(Host, set_keys_pad) + size_of::<usize>()) {
+            self.error("this larp has no keyboard and mouse pad from mods: update larp");
+            return false;
+        }
+        // SAFETY: the host's function (its table has it, checked above), given
+        // its own table and a pad that lives as long as the process.
+        unsafe { (self.host.set_keys_pad)(self.host, pad) }
     }
 }
 

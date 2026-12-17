@@ -1,0 +1,41 @@
+id = "keyboard-mouse"
+name = "Keyboard and mouse"
+version = "0.1.0"
+author = "CG6mods"
+description = "Play with the keyboard and mouse: keys and mouse buttons as the pad's, mouse look (1:1 aim on game build 1.0.2.1), bindings in bindings.ini."
+dll = "keyboard_mouse.dll"
+api = 1
+# The pad part works on any game build; the 1:1 mouse aim checks the build itself.
+builds = []
+
+[[settings]]
+key = "sensitivity"
+label = "Mouse sensitivity"
+about = """How fast the mouse turns the camera, as a multiple of the default.
+Set the base in bindings.ini (AimSensitivity for the 1:1 aim, Sensitivity for the stick look)."""
+kind = "choice"
+default = "1"
+choices = [
+    { value = "0.5", label = "0.5x" },
+    { value = "0.75", label = "0.75x" },
+    { value = "1", label = "1x (default)" },
+    { value = "1.25", label = "1.25x" },
+    { value = "1.5", label = "1.5x" },
+    { value = "2", label = "2x" },
+    { value = "3", label = "3x" },
+]
+
+[[settings]]
+key = "invert_y"
+label = "Invert mouse Y"
+about = "Moving the mouse up looks down."
+kind = "toggle"
+default = "0"
+
+[[settings]]
+key = "native_aim"
+label = "1:1 mouse aim"
+about = """Turn the camera straight from the mouse's movement instead of through the right stick (game build 1.0.2.1 only; other builds always use the stick).
+Off: the mouse is the right stick."""
+kind = "toggle"
+default = "1"
