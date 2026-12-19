@@ -1,18 +1,30 @@
 id = "keyboard-mouse"
 name = "Keyboard and mouse"
-version = "0.1.0"
+version = "0.2.0"
 author = "CG6mods"
-description = "Play with the keyboard and mouse: keys and mouse buttons as the pad's, mouse look (1:1 aim on game build 1.0.2.1), bindings in bindings.ini."
+description = "Play with the keyboard and mouse: truekeys' native controls on game build 1.0.2.1 (the game's own actions, mouse in menus and the map, keycap prompts), the keys as a pad on other builds."
 dll = "keyboard_mouse.dll"
 api = 1
-# The pad part works on any game build; the 1:1 mouse aim checks the build itself.
+# truekeys checks the build itself (1.0.2.1); the pad works on any game build.
 builds = []
 
 [[settings]]
+key = "controls"
+label = "Controls"
+about = """truekeys: on game build 1.0.2.1, each key sends the game's own actions, the mouse works the menus and the map, and prompts show keycaps. Bindings and mouse settings are in truekeys.ini in the mod's folder. Other builds use the pad.
+Pad: the keys press the controller's buttons as bindings.ini says, on every build (the settings below are for this)."""
+kind = "choice"
+default = "truekeys"
+choices = [
+    { value = "truekeys", label = "truekeys (default)" },
+    { value = "pad", label = "Keys as a pad" },
+]
+
+[[settings]]
 key = "sensitivity"
-label = "Mouse sensitivity"
+label = "Mouse sensitivity (pad)"
 about = """How fast the mouse turns the camera, as a multiple of the default.
-Set the base in bindings.ini (AimSensitivity for the 1:1 aim, Sensitivity for the stick look)."""
+Set the base in bindings.ini (AimSensitivity for the 1:1 aim, Sensitivity for the stick look). truekeys: sensitivity in truekeys.ini."""
 kind = "choice"
 default = "1"
 choices = [
@@ -27,14 +39,14 @@ choices = [
 
 [[settings]]
 key = "invert_y"
-label = "Invert mouse Y"
-about = "Moving the mouse up looks down."
+label = "Invert mouse Y (pad)"
+about = "Moving the mouse up looks down. truekeys: invert_y in truekeys.ini."
 kind = "toggle"
 default = "0"
 
 [[settings]]
 key = "native_aim"
-label = "1:1 mouse aim"
+label = "1:1 mouse aim (pad)"
 about = """Turn the camera straight from the mouse's movement instead of through the right stick (game build 1.0.2.1 only; other builds always use the stick).
 Off: the mouse is the right stick."""
 kind = "toggle"

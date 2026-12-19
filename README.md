@@ -12,7 +12,7 @@ on **Settings > Mods**, where each one can be turned on and set up.
 |---|---|---|
 | [criminal-profile](mods/criminal-profile/README.md) | Crimes stop lowering Jason's and Lucia's criminal profile, or the profile is frozen. | 1.0.2.1 |
 | [playstation-pads](mods/playstation-pads/README.md) | PS4 DualShock 4 and PS5 DualSense controllers over USB or Bluetooth, with rumble. | any |
-| [keyboard-mouse](mods/keyboard-mouse/README.md) | Keyboard and mouse controls: bindings.ini, mouse look (1:1 aim on 1.0.2.1), wheel and buttons. | any (1:1 aim: 1.0.2.1) |
+| [keyboard-mouse](mods/keyboard-mouse/README.md) | Keyboard and mouse controls: truekeys' native controls on 1.0.2.1 (the game's own actions, mouse in menus and the map, keycap prompts); keys as a pad elsewhere. | any (truekeys: 1.0.2.1) |
 
 ## Installing a mod
 
@@ -41,6 +41,7 @@ cargo test
 |---|---|
 | `mods/<id>/` | One mod: `Cargo.toml`, `mod.toml`, `README.md`, `src/lib.rs`. Every folder here is built. |
 | `api/` | `larp-mod-api`, the contract with larp: a copy of the crate in the larp repository (see [api/README.md](api/README.md)). |
+| `vendor/truekeys/` | [truekeys](https://github.com/FiveNine/truekeys), vendored for keyboard-mouse, with its own workspace (see [PORT.md](vendor/truekeys/PORT.md)). |
 | `template/` | What `new-mod.ps1` copies for a new mod. |
 | `package.ps1` | Builds and packages the mods. |
 | `new-mod.ps1` | Makes a new mod from the template. |

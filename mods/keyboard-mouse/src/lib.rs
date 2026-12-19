@@ -1,4 +1,10 @@
-//! Keyboard and mouse, a larp mod: the keys, mouse buttons and wheel press the
+//! Keyboard and mouse, a larp mod. On game build 1.0.2.1 it runs truekeys
+//! (FiveNine/truekeys 0.6.2, GPL-3.0, vendored in `vendor/truekeys`): the
+//! game's own control actions per player state, the mouse in the cameras,
+//! menus and map, keycap prompts ([`truekeys`]). Elsewhere, or with the
+//! `controls` setting on `pad`, everything below:
+//!
+//! The keys, mouse buttons and wheel press the
 //! pad's buttons as `bindings.ini` says, and the mouse looks around: 1:1,
 //! straight into the camera's own look, on game build 1.0.2.1, and as the
 //! right stick everywhere else (and on the weapon wheel and in lock-picking
@@ -25,6 +31,7 @@ mod bindings;
 mod look;
 mod mouse;
 mod title;
+mod truekeys;
 #[cfg(windows)]
 mod win;
 
@@ -341,6 +348,29 @@ fn init(m: Mod) -> bool {
 
 #[cfg(windows)]
 fn init_windows(m: Mod) -> bool {
+    use crate::truekeys::Controls;
+
+    let controls = parse_controls_setting(m);
+    if controls == Controls::Truekeys {
+        match truekeys::refusal(m) {
+            None => {
+                // larp's own table of keys would press the pad too: our keys pad
+                // takes its place and presses nothing (no CONFIG is ever set).
+                if !m.set_keys_pad(&KEYS_PAD) {
+                    m.error("larp refused the keyboard and mouse pad (another mod has one, or this larp is too old)");
+                    return false;
+                }
+                truekeys::start(m);
+                m.info("truekeys controls on: bindings in truekeys.ini in the mod's folder (log = on there for its logs)");
+                return true;
+            }
+            Some(why) if why.starts_with("not game build") => {
+                m.info(&format!("truekeys controls need game build 1.0.2.1 ({why}): the keys press the pad (bindings.ini)"));
+            }
+            Some(why) => m.warn(&format!("truekeys controls not started: {why}; the keys press the pad (bindings.ini)")),
+        }
+    }
+
     let multiple = match parse_sensitivity(m.setting("sensitivity")) {
         Some(v) => v,
         None => {
@@ -430,6 +460,20 @@ fn init_windows(m: Mod) -> bool {
     true
 }
 
+/// The `controls` setting, truekeys if it is not one we know.
+#[cfg(windows)]
+fn parse_controls_setting(m: Mod) -> truekeys::Controls {
+    match truekeys::parse_controls(m.setting("controls")) {
+        Some(c) => c,
+        None => {
+            if let Some(v) = m.setting("controls") {
+                m.warn(&format!("the controls setting {v:?} is neither truekeys nor pad: truekeys"));
+            }
+            truekeys::Controls::Truekeys
+        }
+    }
+}
+
 larp_mod_api::larp_mod!(init);
 
 #[cfg(test)]
@@ -455,7 +499,12 @@ mod tests {
         for c in &sens.choices {
             assert!(parse_sensitivity(Some(&c.value)).is_some(), "{}", c.value);
         }
-        assert_eq!(m.settings.len(), 3);
+        let controls = kind("controls");
+        assert_eq!((controls.kind, controls.default.as_str()), (Kind::Choice, "truekeys"));
+        for c in &controls.choices {
+            assert!(truekeys::parse_controls(Some(&c.value)).is_some(), "{}", c.value);
+        }
+        assert_eq!(m.settings.len(), 4);
     }
 
     #[test]
