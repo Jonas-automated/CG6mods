@@ -92,17 +92,56 @@ pub fn refusal(m: Mod) -> Option<String> {
     if !header.is_some_and(header_is_supported) {
         return Some("the title's header is not the build truekeys knows".to_owned());
     }
-    standalone_install(m.image_base()).map(|what| {
+    standalone_install().map(|what| {
         format!(
             "truekeys is installed in the game's folder too ({what}): uninstall it with truekeys' own app, or set this mod's controls to pad"
         )
     })
 }
 
-/// A truekeys stand-in loaded in the process, or installed beside the title.
+/// What truekeys' installer keeps the game's own DLL as, once its stand-in has
+/// taken that DLL's place (the PengVIn one: `vcruntime140_1.dll`).
+const STAND_IN_ORIGINALS: [&str; 2] = ["amd_fidelityfx_loader_xbox_original.dll", "vcruntime140_1_original.dll"];
+
+/// The folders the title may be in, from larp's command line (`larp run <title
+/// exe> --execute`: every argument naming an `.exe`) and the current folder.
+/// larp maps the title and its DLLs itself, so Windows knows neither by name.
+pub fn title_dirs(
+    args: impl IntoIterator<Item = std::ffi::OsString>,
+    cwd: Option<std::path::PathBuf>,
+) -> Vec<std::path::PathBuf> {
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    let exes = args
+        .into_iter()
+        .skip(1)
+        .map(std::path::PathBuf::from)
+        .filter(|a| a.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")));
+    for dir in exes.filter_map(|exe| exe.parent().map(Path::to_path_buf)).chain(cwd) {
+        // `game.exe` alone: the current folder, added last anyway.
+        if !dir.as_os_str().is_empty() && !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    dirs
+}
+
+/// The first stand-in original in `dirs`: truekeys installed on its own there.
+pub fn stand_in_in(dirs: &[std::path::PathBuf]) -> Option<std::path::PathBuf> {
+    dirs.iter()
+        .flat_map(|d| STAND_IN_ORIGINALS.iter().map(move |f| d.join(f)))
+        .find(|p| p.is_file())
+}
+
+/// A truekeys stand-in installed beside the title (which larp maps and starts
+/// like the title's other DLLs), or loaded in the process by Windows.
 #[cfg(windows)]
-fn standalone_install(image_base: usize) -> Option<String> {
-    use windows_sys::Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleW, GetProcAddress};
+fn standalone_install() -> Option<String> {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    let dirs = title_dirs(std::env::args_os(), std::env::current_dir().ok());
+    if let Some(original) = stand_in_in(&dirs) {
+        return Some(format!("{} is there", original.display()));
+    }
+    // A host that loads the title's DLLs through Windows.
     for name in ["amd_fidelityfx_loader_xbox.dll", "vcruntime140_1.dll"] {
         let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
         // SAFETY: a null-terminated name; GetModuleHandleW takes no reference.
@@ -112,20 +151,11 @@ fn standalone_install(image_base: usize) -> Option<String> {
             return Some(format!("{name} is truekeys' stand-in"));
         }
     }
-    // The stand-in keeps the game's own loader under this name.
-    let mut buf = [0u16; 1024];
-    // SAFETY: the title's image as a module handle; the buffer's length.
-    let len = unsafe { GetModuleFileNameW(image_base as _, buf.as_mut_ptr(), buf.len() as u32) } as usize;
-    if len == 0 || len >= buf.len() {
-        return None;
-    }
-    let exe = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..len]));
-    let original = exe.parent()?.join("amd_fidelityfx_loader_xbox_original.dll");
-    original.exists().then(|| format!("{} is there", original.display()))
+    None
 }
 
 #[cfg(not(windows))]
-fn standalone_install(_image_base: usize) -> Option<String> {
+fn standalone_install() -> Option<String> {
     None
 }
 
@@ -176,6 +206,42 @@ mod tests {
         assert!(!header_is_supported(&h));
         assert!(!header_is_supported(&h[..0x40]));
         assert!(!header_is_supported(&[]));
+    }
+
+    #[test]
+    fn the_title_folder_comes_from_larps_command_line() {
+        let args = |a: &[&str]| a.iter().map(std::ffi::OsString::from).collect::<Vec<_>>();
+        let cwd = Some(std::path::PathBuf::from(r"C:\larp"));
+        assert_eq!(
+            title_dirs(
+                args(&[r"C:\larp\larp.exe", "run", r"D:\Games\Title\game.exe", "--execute"]),
+                cwd.clone()
+            ),
+            [
+                std::path::PathBuf::from(r"D:\Games\Title"),
+                std::path::PathBuf::from(r"C:\larp")
+            ]
+        );
+        // larp's own exe (the first argument) is not the title's; a bare name is the current folder.
+        assert_eq!(
+            title_dirs(args(&[r"C:\larp\larp.exe", "run", "game.EXE"]), cwd.clone()),
+            [std::path::PathBuf::from(r"C:\larp")]
+        );
+        assert!(title_dirs(args(&[]), None).is_empty());
+    }
+
+    #[test]
+    fn a_standalone_install_is_found_by_its_kept_original() {
+        let dir = std::env::temp_dir().join(format!("km-standin-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dirs = [dir.join("missing"), dir.clone()];
+        assert_eq!(stand_in_in(&dirs), None);
+        std::fs::write(dir.join("amd_fidelityfx_loader_xbox_original.dll"), b"").unwrap();
+        assert_eq!(
+            stand_in_in(&dirs),
+            Some(dir.join("amd_fidelityfx_loader_xbox_original.dll"))
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
