@@ -1,0 +1,2 @@
+# Upstream truekeys is not rustfmt-formatted: leave it as it came, so updates stay plain copies.
+disable_all_formatting = true

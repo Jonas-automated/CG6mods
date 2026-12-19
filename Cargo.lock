@@ -33,9 +33,10 @@ dependencies = [
 
 [[package]]
 name = "keyboard-mouse"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "larp-mod-api",
+ "truekeys-runtime",
  "windows-sys",
 ]
 
@@ -161,6 +162,25 @@ name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
+name = "truekeys-controls"
+version = "0.6.2"
+dependencies = [
+ "truekeys-host",
+]
+
+[[package]]
+name = "truekeys-host"
+version = "0.6.2"
+
+[[package]]
+name = "truekeys-runtime"
+version = "0.6.2"
+dependencies = [
+ "truekeys-controls",
+ "truekeys-host",
+]
 
 [[package]]
 name = "unicode-ident"

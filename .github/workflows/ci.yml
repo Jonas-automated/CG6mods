@@ -20,6 +20,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Test
         run: cargo test --workspace --all-features
+      - name: Test truekeys (vendor/truekeys, its own workspace)
+        # truekeys-host's tests are for Linux (upstream runs them there); see vendor/truekeys/PORT.md.
+        run: cargo test --manifest-path vendor/truekeys/Cargo.toml -p truekeys-controls -p truekeys-runtime
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: Package

@@ -1,10 +1,11 @@
 [package]
 name = "keyboard-mouse"
 description = "A larp mod: keyboard and mouse controls for the game, as a pad."
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# truekeys (vendor/truekeys) is GPL-3.0-only, so the mod that links it is too.
+license = "GPL-3.0-only"
 publish.workspace = true
 
 [lib]
@@ -14,6 +15,8 @@ crate-type = ["cdylib", "rlib"]
 larp-mod-api.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+# truekeys 0.6.2 (vendor/truekeys): the controls on game build 1.0.2.1.
+truekeys-runtime = { path = "../../vendor/truekeys/crates/runtime", features = ["larp-mod"] }
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

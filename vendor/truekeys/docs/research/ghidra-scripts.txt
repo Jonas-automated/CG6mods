@@ -1,0 +1,143 @@
+================================================================================
+GHIDRA HEADLESS SCRIPTS (Static Decompilation & Reference Hunting)
+File format: .txt collection of Java GhidraScripts
+Usage:
+  1. Copy any script block below into <your_scripts_dir>/<ClassName>.java
+  2. Run Ghidra analyzeHeadless against your own analyzed project of game.exe:
+       analyzeHeadless.bat <project_dir> <project_name> -process game.exe \
+         -noanalysis -scriptPath <your_scripts_dir> \
+         -postScript DecompileTo.java out.c 0x5332f0 0x232e580
+================================================================================
+
+--------------------------------------------------------------------------------
+1) DecompileTo.java — Decompile any list of hex RVAs into a single C file
+--------------------------------------------------------------------------------
+// @category native-truekeys-research
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import java.io.PrintWriter;
+
+public class DecompileTo extends GhidraScript {
+    @Override
+    protected void run() throws Exception {
+        String[] args = getScriptArgs();
+        DecompInterface d = new DecompInterface();
+        d.openProgram(currentProgram);
+        long base = currentProgram.getImageBase().getOffset();
+        try (PrintWriter out = new PrintWriter(args[0], "UTF-8")) {
+            for (int i = 1; i < args.length; i++) {
+                long rva = Long.parseUnsignedLong(args[i].replace("0x", ""), 16);
+                Address a = currentProgram.getAddressFactory().getDefaultAddressSpace().getAddress(base + rva);
+                Function f = getFunctionContaining(a);
+                out.println("// ===== rva 0x" + Long.toHexString(rva)
+                    + (f == null ? " : no function"
+                                 : " : " + f.getName() + " at 0x" + Long.toHexString(f.getEntryPoint().getOffset() - base)));
+                if (f == null) continue;
+                DecompileResults r = d.decompileFunction(f, 120, monitor);
+                out.println(r.decompileCompleted()
+                    ? r.getDecompiledFunction().getC()
+                    : "// decompile failed: " + r.getErrorMessage());
+            }
+        }
+        d.dispose();
+    }
+}
+
+--------------------------------------------------------------------------------
+2) FindWeaponCategories.java — Trace callers of inventory slot helpers
+--------------------------------------------------------------------------------
+// @category native-truekeys-research
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
+import java.io.PrintWriter;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+public class FindWeaponCategories extends GhidraScript {
+    @Override
+    protected void run() throws Exception {
+        String[] args = getScriptArgs();
+        long base = currentProgram.getImageBase().getOffset();
+        DecompInterface d = new DecompInterface();
+        d.openProgram(currentProgram);
+
+        try (PrintWriter out = new PrintWriter(args[0], "UTF-8")) {
+            long[] targets = { 0x1138570L, 0x11385c0L, 0x11385d0L, 0x11381f0L };
+            Set<Function> callers = new LinkedHashSet<>();
+            for (long rva : targets) {
+                Address a = currentProgram.getAddressFactory().getDefaultAddressSpace().getAddress(base + rva);
+                ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(a);
+                out.println("=== Refs to 0x" + Long.toHexString(rva) + " ===");
+                while (refs.hasNext()) {
+                    Reference ref = refs.next();
+                    Function f = getFunctionContaining(ref.getFromAddress());
+                    if (f != null) {
+                        out.println("  caller 0x" + Long.toHexString(f.getEntryPoint().getOffset() - base));
+                        if (callers.size() < 12) callers.add(f);
+                    }
+                }
+            }
+            for (Function f : callers) {
+                long rva = f.getEntryPoint().getOffset() - base;
+                out.println("\n// ===== rva 0x" + Long.toHexString(rva));
+                DecompileResults r = d.decompileFunction(f, 60, monitor);
+                if (r.decompileCompleted()) {
+                    String c = r.getDecompiledFunction().getC();
+                    out.println(c.length() > 4000 ? c.substring(0, 4000) + "\n// ... truncated" : c);
+                }
+            }
+        }
+        d.dispose();
+    }
+}
+
+--------------------------------------------------------------------------------
+3) InspectVtable.java — Dump vtable slots & constructor xrefs for any UI widget
+--------------------------------------------------------------------------------
+// @category native-truekeys-research
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
+import java.io.PrintWriter;
+
+public class InspectVtable extends GhidraScript {
+    @Override
+    protected void run() throws Exception {
+        String[] args = getScriptArgs(); // <out.txt> <vtable_rva_hex>
+        long base = currentProgram.getImageBase().getOffset();
+        long vtRva = Long.parseUnsignedLong(args[1].replace("0x", ""), 16);
+        Address vt = currentProgram.getAddressFactory().getDefaultAddressSpace().getAddress(base + vtRva);
+        DecompInterface d = new DecompInterface();
+        d.openProgram(currentProgram);
+        try (PrintWriter out = new PrintWriter(args[0], "UTF-8")) {
+            out.println("=== Refs to vtable 0x" + Long.toHexString(vtRva) + " ===");
+            ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(vt);
+            while (refs.hasNext()) {
+                Reference ref = refs.next();
+                Function f = getFunctionContaining(ref.getFromAddress());
+                out.println("  ref 0x" + Long.toHexString(ref.getFromAddress().getOffset() - base)
+                    + (f != null ? " in 0x" + Long.toHexString(f.getEntryPoint().getOffset() - base) : ""));
+            }
+            out.println("=== Vtable slots ===");
+            for (int i = 0; i < 32; i++) {
+                long fnAddr = getLong(vt.add(i * 8L));
+                if (fnAddr > base && fnAddr < base + 0x7000000L) {
+                    out.println(String.format("  +0x%02x: 0x%x", i * 8, fnAddr - base));
+                }
+            }
+        }
+        d.dispose();
+    }
+}

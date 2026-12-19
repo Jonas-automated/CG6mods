@@ -2,6 +2,8 @@
 resolver = "3"
 # Every folder in mods/ is a mod; `api` is the contract they build against.
 members = ["api", "mods/*"]
+# truekeys, vendored for mods/keyboard-mouse: its own workspace (vendor/truekeys/PORT.md).
+exclude = ["vendor/truekeys"]
 
 [workspace.package]
 edition = "2024"
