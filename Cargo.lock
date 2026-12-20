@@ -49,6 +49,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lighting-lab"
+version = "0.1.0"
+dependencies = [
+ "larp-mod-api",
+ "windows-sys",
+]
+
+[[package]]
 name = "playstation-pads"
 version = "0.1.0"
 dependencies = [

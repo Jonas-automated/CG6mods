@@ -1,0 +1,76 @@
+id = "lighting-lab"
+name = "Lighting lab"
+version = "0.1.0"
+author = "larp-mods"
+description = "Holds the time of day and the weather still, for testing lighting and ray tracing."
+dll = "lighting_lab.dll"
+api = 1
+builds = ["b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93"]
+
+[[settings]]
+key = "time"
+label = "Time of day"
+about = """The in-game clock.
+Game's own: the clock runs as usual.
+Stopped: the clock stands still wherever it is (a save loads with its own time, then stays there).
+A time: the clock is set to it and stays there, also after a save loads or a script sets another time.
+Ctrl+Shift+Insert stops or starts the clock in the game; Ctrl+Shift+Page Up / Page Down move it an hour, Ctrl+Shift+Home / End ten minutes."""
+kind = "choice"
+default = "game"
+choices = [
+    { value = "game", label = "Game's own" },
+    { value = "freeze", label = "Stopped" },
+    { value = "0000", label = "00:00 midnight" },
+    { value = "0300", label = "03:00 night" },
+    { value = "0600", label = "06:00 dawn" },
+    { value = "0900", label = "09:00 morning" },
+    { value = "1200", label = "12:00 noon" },
+    { value = "1500", label = "15:00 afternoon" },
+    { value = "1800", label = "18:00 evening" },
+    { value = "1930", label = "19:30 dusk" },
+    { value = "2100", label = "21:00 night" },
+    { value = "2300", label = "23:00 night" },
+]
+
+[[settings]]
+key = "weather"
+label = "Weather"
+about = """A weather type held through the game's own script function, as a mission would hold one; the game's own lets the weather change as usual (and lets go of one this mod held).
+Ctrl+Shift+Delete moves to the next one in the game.
+A type the game does not have is skipped, and the log says which it has."""
+kind = "choice"
+default = "game"
+choices = [
+    { value = "game", label = "Game's own" },
+    { value = "EXTRASUNNY", label = "Extra sunny" },
+    { value = "CLEAR", label = "Clear" },
+    { value = "CLOUDS", label = "Clouds" },
+    { value = "SMOG", label = "Smog" },
+    { value = "FOGGY", label = "Foggy" },
+    { value = "OVERCAST", label = "Overcast" },
+    { value = "CLEARING", label = "Clearing" },
+    { value = "RAIN", label = "Rain" },
+    { value = "THUNDER", label = "Thunder" },
+]
+
+[[settings]]
+key = "keys"
+label = "Hotkeys"
+about = """Ctrl+Shift with Insert (stop or start the clock), Page Up / Page Down (an hour later or earlier), Home / End (ten minutes later or earlier) and Delete (next weather), while the game's window has the focus."""
+kind = "toggle"
+default = "1"
+
+[[settings]]
+key = "scene"
+label = "Test scene"
+about = """Off: nothing.
+Night drive: once the player is in the world (and 15 s more), the game makes a sedan on the nearest road, the player is put in its driver's seat, its engine and lights go on, and it drives forward, stops, back and stops, four times.
+Car lights: the same sedan on the same road, lights on, parked: it stays so, for where its light falls.
+The log says every step and where the car is, so the same scene can be replayed and its pictures compared."""
+kind = "choice"
+default = "off"
+choices = [
+    { value = "off", label = "Off" },
+    { value = "drive", label = "Night drive" },
+    { value = "lights", label = "Car lights" },
+]
