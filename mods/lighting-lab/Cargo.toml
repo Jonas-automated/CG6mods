@@ -1,0 +1,25 @@
+[package]
+name = "lighting-lab"
+description = "A larp mod: hold the time of day and the weather still, for testing lighting and ray tracing (GTA VI build 1.0.2.1)."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+larp-mod-api.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+larp-mod-api = { workspace = true, features = ["manifest"] }
