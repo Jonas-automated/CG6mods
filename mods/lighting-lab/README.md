@@ -33,7 +33,10 @@ Both scenes make the same car-light scene every run, with nobody at the pad:
 
 Then:
 
-- *Night drive* drives it forward at 5 m/s for 3 s, stops for 6 s, drives back and stops: four times.
+- *Night drive* drives it forward at 5 m/s for 3 s, stops for 6 s, drives back and stops: four times. Each round has its
+  own view: side, high behind, front quarter, behind. `LIGHTING_LAB_SPEED=<1 to 40>` in the game's environment gives
+  another speed in m/s; the car is not steered, so the road must be straight and clear for 3 s of it (at 10 it stays on
+  a street, at 20 it left one).
 - *Car lights* leaves it parked, lights on, and turns the game's own camera round it, 10 s each: front quarter, front,
   side, high behind and behind. Each round of views is the same in every run, so pictures of one view can be compared
   across runs and settings.

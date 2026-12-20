@@ -250,6 +250,19 @@ const GIVE_UP: Duration = Duration::from_secs(15);
 /// The drive: forward at `SPEED` for `DRIVE`, stopped for `STOP`, back for
 /// `DRIVE`, stopped: `ROUNDS` times, so the car stays on the road's stretch.
 const SPEED: f32 = 5.0;
+/// The drive's speed in metres a second: `LIGHTING_LAB_SPEED` in the
+/// environment (1 to 40) for a test at another speed, else `SPEED`. The
+/// road must be straight and clear for three seconds of it both ways.
+fn drive_speed() -> f32 {
+    static ASKED: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *ASKED.get_or_init(|| {
+        std::env::var("LIGHTING_LAB_SPEED")
+            .ok()
+            .and_then(|v| v.trim().parse::<f32>().ok())
+            .filter(|v| (1.0..=40.0).contains(v))
+            .unwrap_or(SPEED)
+    })
+}
 const DRIVE: Duration = Duration::from_secs(3);
 const STOP: Duration = Duration::from_secs(6);
 const ROUNDS: u32 = 4;
@@ -702,7 +715,7 @@ pub(crate) unsafe fn tick(base: usize) {
             unsafe { hold_view(base, h, p, &mut s.idle_exits) };
             let driving = phase % 2 == 1;
             // Forward on rounds' first drive, back on their second.
-            let speed = if phase % 4 == 1 { SPEED } else { -SPEED };
+            let speed = if phase % 4 == 1 { drive_speed() } else { -drive_speed() };
             let wait = if driving { DRIVE } else { STOP };
             if now.duration_since(since) >= wait {
                 let phase = phase + 1;
